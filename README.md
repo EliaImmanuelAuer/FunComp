@@ -70,6 +70,27 @@ Models run on the GPU via torch-directml.
 - **Still improving:** the test MSE drops in every epoch, by about 20% in the last one.
 - **The test MSE is below the training MSE** for two reasons, not because of overfitting (every training pair is new). The training MSE is the mean over the whole epoch, including its earlier, worse steps, while the test MSE is measured at the epoch's end. And the training MSE is measured at the gradient point y, the test MSE at the averaged weights x.
 
+### 50 epochs
+
+`runs/2026-12-15_21-07-08`: the same settings with 50 epochs (10,000 steps, warmup over the first 500), in 5.5 minutes:
+
+| Epoch | Training MSE (at y) | Test MSE (at x) |
+|---|---|---|
+| 0 | – | 0.645 |
+| 1 | 0.263 | 0.0218 |
+| 5 | 0.00140 | 0.000756 |
+| 10 | 0.000912 | 0.000394 |
+| 20 | 0.000708 | 0.000252 |
+| 30 | 0.000487 | 0.000191 |
+| 40 | 0.000336 | 0.000159 |
+| 50 | 0.000292 | **0.000138** |
+
+![Test and training MSE per epoch of the 50-epoch run](runs/2026-12-15_21-07-08/training.png)
+
+- **Four times better than the 5-epoch run:** the test MSE of 0.000138 is about 300 times lower than that of outputting xᵢ (0.0421). The root mean squared error is about 0.012.
+- **Still improving, but slowly:** the test MSE fell by about 15% over the last 10 epochs.
+- **A slower start:** after 5 epochs this run is at 0.000756, worse than the 5-epoch run's 0.000561. The warmup is 5% of all steps, so here it lasts 500 steps instead of 50, and the learning rate is still rising during the first 2.5 epochs.
+
 ## Requirements
 
 Python 3.12 with the packages in [requirements.txt](requirements.txt):
