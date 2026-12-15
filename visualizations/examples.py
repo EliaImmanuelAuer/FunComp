@@ -74,7 +74,7 @@ def main() -> None:
     rows = [("Function 1: u", samples[:, 0], TEST_MSE_COLOR), ("Function 2: v", samples[:, 1], TRAIN_MSE_COLOR),
             ("Actual: u(v(x))", actual, ACTUAL_COLOR), ("Prediction", prediction, PREDICTION_COLOR)]
     with rc_context(RC):
-        fig = Figure(figsize=(18, 5.6), dpi=150, facecolor=SURFACE)
+        fig = Figure(figsize=(18, 5.6), dpi=300, facecolor=SURFACE)
         grid = fig.add_gridspec(len(rows), EXAMPLES, left=0.075, right=0.995, top=0.82, bottom=0.07, hspace=0.35,
                                 wspace=0.12)
         for r, (name, values, color) in enumerate(rows):
