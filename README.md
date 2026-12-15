@@ -91,13 +91,34 @@ Models run on the GPU via torch-directml.
 - **Still improving, but slowly:** the test MSE fell by about 15% over the last 10 epochs.
 - **A slower start:** after 5 epochs this run is at 0.000756, worse than the 5-epoch run's 0.000561. The warmup is 5% of all steps, so here it lasts 500 steps instead of 50, and the learning rate is still rising during the first 2.5 epochs.
 
+### 500 epochs
+
+`runs/2026-12-15_21-51-31`: the same settings with 500 epochs (100,000 steps, warmup over the first 5,000), in 69.6 minutes:
+
+| Epoch | Training MSE (at y) | Test MSE (at x) |
+|---|---|---|
+| 0 | – | 0.645 |
+| 5 | 0.00700 | 0.00513 |
+| 50 | 0.000342 | 0.000121 |
+| 100 | 0.000196 | 0.0000677 |
+| 200 | 0.000100 | 0.0000409 |
+| 300 | 0.0000748 | 0.0000309 |
+| 400 | 0.0000707 | 0.0000269 |
+| 500 | 0.0000597 | **0.0000253** |
+
+![Test and training MSE per epoch of the 500-epoch run](runs/2026-12-15_21-51-31/training.png)
+
+- **Five times better than the 50-epoch run:** the test MSE of 2.5·10⁻⁵ is about 1,700 times lower than that of outputting xᵢ (0.0421). The root mean squared error is about 0.005.
+- **Levelling off:** the test MSE still fell in almost every epoch, but only by about 6% over the last 100 epochs, against 25% over epochs 200–300.
+- **Already better at epoch 50:** 0.000121 against the 50-epoch run's final 0.000138, despite a learning rate that only reached its full value at epoch 25.
+
 ### Examples
 
-The first 16 of the fixed test pairs with the 50-epoch model ([visualizations/examples.py](visualizations/examples.py)). The columns are the pairs; the rows are function 1 (u), function 2 (v), the actual composition u(v(x)) and the prediction. Each plot shows the 8 samples as dots, connected by a natural cubic spline, on [0, 1] × [0, 1]. The prediction row also shows the actual composition as a faint line and gives the MSE over the 8 points.
+The first 16 of the fixed test pairs with the 500-epoch model ([visualizations/examples.py](visualizations/examples.py)). The columns are the pairs; the rows are function 1 (u), function 2 (v), the actual composition u(v(x)) and the prediction. Each plot shows the 8 samples as dots, connected by a natural cubic spline, on [0, 1] × [0, 1]. The prediction row also shows the actual composition as a faint line and gives the MSE over the 8 points.
 
 ![16 test pairs: u, v, the actual composition u(v(x)) and the prediction](visualizations/examples.png)
 
-The predictions follow the actual compositions closely, including the nearly flat stretches of #11 and #12. The MSE of the 16 examples ranges from 1.9·10⁻⁵ to 6.1·10⁻⁴, with a mean of 1.3·10⁻⁴, close to the test MSE of 1.4·10⁻⁴. The largest errors (#5, #0, #1) show as slight wobbles around the actual curve.
+The predictions cover the actual compositions almost exactly; the faint lines behind them are hardly visible. The MSE of the 16 examples ranges from 4.6·10⁻⁶ to 4.7·10⁻⁵, with a mean of 2.5·10⁻⁵, equal to the test MSE. With the 50-epoch model, the same 16 examples had a mean of 1.3·10⁻⁴ and visible wobbles in #0, #1 and #5.
 
 ## Requirements
 

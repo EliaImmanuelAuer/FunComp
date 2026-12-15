@@ -7,7 +7,7 @@ the actual composition as a faint line, and the prediction's MSE over the 8 poin
 The pairs are the first 16 of train.py's fixed test set (TEST_PAIRS pairs, seed TEST_SEED). The model is the run's
 model.pt (averaged weights x with recalibrated BN statistics), evaluated in eval mode on the GPU (torch-directml).
 Writes visualizations/examples.png.
-Usage: python visualizations/examples.py [<run folder>]   (default: runs/2026-12-15_21-07-08)
+Usage: python visualizations/examples.py [<run folder>]   (default: runs/2026-12-15_21-51-31, 500 epochs)
 """
 
 import sys
@@ -26,7 +26,7 @@ from data import composition_target, generate_batch  # noqa: E402
 from model import FunCompNet  # noqa: E402
 from plot import RC, SURFACE, TEST_MSE_COLOR, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY, TRAIN_MSE_COLOR  # noqa: E402
 
-DEFAULT_RUN = PROJECT_DIR / "runs" / "2026-12-15_21-07-08"
+DEFAULT_RUN = PROJECT_DIR / "runs" / "2026-12-15_21-51-31"
 EXAMPLES = 16
 ACTUAL_COLOR = "#1baf7a"      # categorical slot 3
 PREDICTION_COLOR = "#eda100"  # categorical slot 4
