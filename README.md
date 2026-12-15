@@ -37,7 +37,38 @@ All sizes come from a = c = e = 3:
 - **Sample points:** 0, 1/7, …, 1 (`linspace(0, 1, 8)`). So the first sample is always 0 and the last always 1.
 - **Interface:** `generate_batch(batch_size, rng)` returns the samples `(batch_size, 2, 8)` as float32 and the parameters `(batch_size, 2, 2)` as (α, β) per bijection.
 
-Models run on the GPU via torch-directml. The target and the training are not defined yet.
+Models run on the GPU via torch-directml.
+
+## Training
+
+[train.py](train.py) trains `FunCompNet` to output the **composition u(v(xᵢ))**, where u is the bijection in input channel 0 and v the one in channel 1. The target is computed exactly from the two cubics' parameters; v(xᵢ) generally lies between the sample points, so the network has to interpolate u.
+
+- **Data:** fresh pairs for every batch (NumPy, seed 0).
+- **Loss:** mean squared error over the 8 outputs.
+- **Optimizer:** Schedule-Free AdamW as in PeakCount: learning rate 2.5e-3, linear warmup over the first 5% of all steps, default betas, no weight decay. [optim.py](optim.py) is copied from PeakCount; it runs entirely on DirectML. Training happens at the gradient point y; evaluation and the saved weights use the averaged weights x.
+- **Schedule:** batch 64 and 200 steps per epoch, as in PeakCount (12,800 pairs per epoch), for 5 epochs, a tenth of PeakCount's 50.
+- **BatchNorm:** the running statistics are collected during training, at y. So before every evaluation they are reset and re-estimated at x on 50 fresh batches of 64 pairs (seed 2, the same batches every time, no gradients).
+- **Evaluation:** the test MSE on 16,384 fixed pairs (seed 1), after every epoch and once before training (epoch 0). As a reference, outputting xᵢ itself gives a test MSE of 0.0421.
+- **Outputs:** each run writes `runs/<date>_<time>/` with `config.json`, `log.csv` (one row per evaluation), `model.pt` (the final weights x with recalibrated BN statistics, ignored by git) and `training.png`.
+
+### First run
+
+`runs/2026-12-15_21-04-23`, 1,000 steps in 0.7 minutes:
+
+| Epoch | Training MSE (at y) | Test MSE (at x) |
+|---|---|---|
+| 0 | – | 0.645 |
+| 1 | 0.0852 | 0.00277 |
+| 2 | 0.00226 | 0.00130 |
+| 3 | 0.00165 | 0.000887 |
+| 4 | 0.00126 | 0.000704 |
+| 5 | 0.00113 | **0.000561** |
+
+![Test and training MSE per epoch of the first run](runs/2026-12-15_21-04-23/training.png)
+
+- **It learns the composition:** after 5 epochs the test MSE is 75 times lower than that of outputting xᵢ (0.0421). The root mean squared error is about 0.024 on values in [0, 1].
+- **Still improving:** the test MSE drops in every epoch, by about 20% in the last one.
+- **The test MSE is below the training MSE** because they are measured at different weights: the averaged weights x generalize better than the gradient point y.
 
 ## Requirements
 
