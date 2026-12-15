@@ -91,6 +91,14 @@ Models run on the GPU via torch-directml.
 - **Still improving, but slowly:** the test MSE fell by about 15% over the last 10 epochs.
 - **A slower start:** after 5 epochs this run is at 0.000756, worse than the 5-epoch run's 0.000561. The warmup is 5% of all steps, so here it lasts 500 steps instead of 50, and the learning rate is still rising during the first 2.5 epochs.
 
+### Examples
+
+The first 16 of the fixed test pairs with the 50-epoch model ([visualizations/examples.py](visualizations/examples.py)). The columns are the pairs; the rows are function 1 (u), function 2 (v), the actual composition u(v(x)) and the prediction. Each plot shows the 8 samples as dots, connected by a natural cubic spline, on [0, 1] × [0, 1]. The prediction row also shows the actual composition as a faint line and gives the MSE over the 8 points.
+
+![16 test pairs: u, v, the actual composition u(v(x)) and the prediction](visualizations/examples.png)
+
+The predictions follow the actual compositions closely, including the nearly flat stretches of #11 and #12. The MSE of the 16 examples ranges from 1.9·10⁻⁵ to 6.1·10⁻⁴, with a mean of 1.3·10⁻⁴, close to the test MSE of 1.4·10⁻⁴. The largest errors (#5, #0, #1) show as slight wobbles around the actual curve.
+
 ## Requirements
 
 Python 3.12 with the packages in [requirements.txt](requirements.txt):
