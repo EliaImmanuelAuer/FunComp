@@ -13,6 +13,9 @@ numbers: one picks a piece by area, two give a point in it. Same distribution as
 vectorized.
 
 The sample points are linspace(0, 1, NUM_SAMPLES) = 0, 1/7, ..., 1, so the first and last samples are always 0 and 1.
+
+Target: with u the bijection in channel 0 and v the one in channel 1, the composition u(v(x_i)) at the same points,
+computed exactly from the parameters (v(x_i) generally lies between the sample points).
 """
 
 import numpy as np
@@ -57,3 +60,12 @@ def generate_batch(batch_size: int, rng: np.random.Generator,
     x = np.linspace(0.0, 1.0, num_samples)
     samples = cubic_warp(x, params[..., 0:1], params[..., 1:2])
     return samples.astype(np.float32), params
+
+
+def composition_target(params: np.ndarray, num_samples: int = NUM_SAMPLES) -> np.ndarray:
+    """u(v(x_i)) at x_i = linspace(0, 1, num_samples), from generate_batch's parameters (u: channel 0, v: channel 1).
+    Returns a float32 array (batch_size, 1, num_samples)."""
+    x = np.linspace(0.0, 1.0, num_samples)
+    v = cubic_warp(x, params[:, 1, 0:1], params[:, 1, 1:2])
+    u_of_v = cubic_warp(v, params[:, 0, 0:1], params[:, 0, 1:2])
+    return u_of_v[:, None, :].astype(np.float32)
