@@ -25,7 +25,7 @@ All sizes come from a = c = e = 3:
 - **Convolutions:** kernel 3 with zero padding 1, so the length stays at 8 throughout. The receptive field of each output is 17 points, wider than the input, so every output position sees all 8 samples of both bijections.
 - **Biases:** the 7 convolutions followed by BN have none, since BN would remove them. The final convolution has one.
 - **Input and output:** input `(batch, 2, 8)`, one channel per bijection; output `(batch, 1, 8)`.
-- **Parameters:** 1,337 (1,200 in the convolutions plus 1 bias, 112 in BN, 24 in the final convolution's weights).
+- **Parameters:** 1,337: 1,200 in the first 7 convolutions, 112 in BN and 25 in the final convolution (24 weights, 1 bias).
 
 ## Data
 
