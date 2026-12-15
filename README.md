@@ -68,7 +68,7 @@ Models run on the GPU via torch-directml.
 
 - **It learns the composition:** after 5 epochs the test MSE is 75 times lower than that of outputting xᵢ (0.0421). The root mean squared error is about 0.024 on values in [0, 1].
 - **Still improving:** the test MSE drops in every epoch, by about 20% in the last one.
-- **The test MSE is below the training MSE** because they are measured at different weights: the averaged weights x generalize better than the gradient point y.
+- **The test MSE is below the training MSE** for two reasons, not because of overfitting (every training pair is new). The training MSE is the mean over the whole epoch, including its earlier, worse steps, while the test MSE is measured at the epoch's end. And the training MSE is measured at the gradient point y, the test MSE at the averaged weights x.
 
 ## Requirements
 
