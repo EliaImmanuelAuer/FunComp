@@ -24,6 +24,7 @@ RC = {"font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 10}
 
 
 def plot_training_log(csv_path: Path, png_path: Path, title: str = "FunComp training: u(v(x)) from u and v") -> None:
+    """Draw the log at csv_path and save it as a PNG at png_path; a model without BN gets a note in the title."""
     csv_path = Path(csv_path)
     with open(csv_path, newline="") as f:
         rows = list(csv.DictReader(f))
@@ -34,6 +35,8 @@ def plot_training_log(csv_path: Path, png_path: Path, title: str = "FunComp trai
     epochs = [int(r["epoch"]) for r in rows]
     test = [float(r["test_mse"]) for r in rows]
     trained = [(int(r["epoch"]), float(r["train_mse"])) for r in rows if r["train_mse"] != ""]
+    if not config.get("batch_norm", True):
+        title += " (no BN, affine convolutions)"
 
     with rc_context(RC):
         fig = Figure(figsize=(8, 5), dpi=150, facecolor=SURFACE)
@@ -45,7 +48,8 @@ def plot_training_log(csv_path: Path, png_path: Path, title: str = "FunComp trai
             ax.annotate(f"output xᵢ: {baseline:.4f}", (epochs[-1], baseline), xytext=(0, 3),
                         textcoords="offset points", ha="right", fontsize=8, color=TEXT_MUTED)
         ax.plot(epochs, test, color=TEST_MSE_COLOR, linewidth=2, marker="o", markersize=4,
-                label=f"Test MSE ({config.get('test_pairs', 16_384):,} fixed pairs; weights x, BN recalibrated)",
+                label=f"Test MSE ({config.get('test_pairs', 16_384):,} fixed pairs; weights x"
+                      f"{', BN recalibrated' if config.get('batch_norm', True) else ''})",
                 zorder=3, clip_on=False)
         if trained:
             ax.plot(*zip(*trained), color=TRAIN_MSE_COLOR, linewidth=2, marker="o", markersize=4,

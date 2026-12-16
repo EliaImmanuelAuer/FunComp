@@ -9,6 +9,9 @@ Sizes, from the specification a = c = e = 3:
 Layers: NUM_LAYERS - 1 times (Conv1d, kernel 3, zero padding 1 -> BatchNorm1d -> ReLU), then one Conv1d (kernel 3,
 zero padding 1) without BN or ReLU. Channel widths 2 -> 8 -> 8 -> ... -> 8 -> 1. The padding keeps the length at
 NUM_SAMPLES in every layer. The convolutions followed by BN have no bias (BN removes it); the final one has one.
+
+With batch_norm=False there is no BN: every convolution is affine (has a bias), i.e. NUM_LAYERS - 1 times
+(Conv1d -> ReLU), then the final Conv1d.
 """
 
 import torch
@@ -26,14 +29,17 @@ KERNEL_SIZE = 3
 class FunCompNet(nn.Module):
     """Input: (batch, 2, num_samples). Output: (batch, 1, num_samples)."""
 
-    def __init__(self, num_samples: int = NUM_SAMPLES, num_layers: int = NUM_LAYERS, channels: int = CHANNELS):
+    def __init__(self, num_samples: int = NUM_SAMPLES, num_layers: int = NUM_LAYERS, channels: int = CHANNELS,
+                 batch_norm: bool = True):
         super().__init__()
         self.num_samples = num_samples
         widths = [IN_CHANNELS] + [channels] * (num_layers - 1) + [OUT_CHANNELS]
         layers = []
         for k in range(num_layers - 1):
-            layers += [nn.Conv1d(widths[k], widths[k + 1], KERNEL_SIZE, padding=1, bias=False),
-                       nn.BatchNorm1d(widths[k + 1]), nn.ReLU()]
+            layers.append(nn.Conv1d(widths[k], widths[k + 1], KERNEL_SIZE, padding=1, bias=not batch_norm))
+            if batch_norm:
+                layers.append(nn.BatchNorm1d(widths[k + 1]))
+            layers.append(nn.ReLU())
         layers.append(nn.Conv1d(widths[-2], widths[-1], KERNEL_SIZE, padding=1))
         self.layers = nn.Sequential(*layers)
 

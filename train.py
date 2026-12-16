@@ -9,10 +9,11 @@ Optimizer: Schedule-Free AdamW from optim.py (as in PeakCount: lr 2.5e-3, linear
 all steps, default betas, no weight decay). It trains at the gradient point y; evaluation and the saved model.pt use
 the averaged weights x.
 
-BatchNorm: its running statistics are collected during training, i.e. at y. So before every evaluation (and before
-saving), the statistics are reset and re-estimated at x on BN_BATCHES fresh batches of BN_BATCH_SIZE pairs (seed
-BN_SEED, the same batches every time, no gradients), as an equally weighted average. Evaluation then uses BN in eval
-mode with these statistics.
+BatchNorm (BATCH_NORM = True; with False the model has no BN, and all convolutions are affine instead): its running
+statistics are collected during training, i.e. at y. So before every evaluation (and before saving), the statistics
+are reset and re-estimated at x on BN_BATCHES fresh batches of BN_BATCH_SIZE pairs (seed BN_SEED, the same batches
+every time, no gradients), as an equally weighted average. Evaluation then uses BN in eval mode with these
+statistics.
 
 After every epoch (and once before training, as epoch 0), the model is scored on a fixed test set of TEST_PAIRS pairs
 (seed TEST_SEED): test_mse. config.json also records the test MSE of the baseline that outputs x_i itself.
@@ -51,6 +52,7 @@ EVAL_BATCH = 1024
 BN_BATCHES = 50
 BN_BATCH_SIZE = 64
 BN_SEED = 2
+BATCH_NORM = True  # False: no BatchNorm, all convolutions affine (see model.py)
 
 PROJECT_DIR = Path(__file__).resolve().parent
 RUNS_DIR = PROJECT_DIR / "runs"
@@ -103,7 +105,7 @@ def main() -> None:
     run_dir.mkdir(parents=True)
 
     torch.manual_seed(SEED)
-    model = FunCompNet().to(device)
+    model = FunCompNet(batch_norm=BATCH_NORM).to(device)
     steps_per_epoch = PAIRS_PER_EPOCH // BATCH_SIZE
     warmup_steps = round(SF_WARMUP_FRACTION * EPOCHS * steps_per_epoch)
     optimizer = ScheduleFreeAdamW(model.parameters(), lr=LEARNING_RATE, warmup_steps=warmup_steps)
@@ -119,7 +121,9 @@ def main() -> None:
         "optimizer": "schedule_free_adamw", "learning_rate": LEARNING_RATE, "sf_warmup_steps": warmup_steps,
         "loss": "mse", "data": "pairs of random cubic bijections of [0, 1], fresh per batch",
         "num_samples": NUM_SAMPLES, "seed": SEED, "test_pairs": TEST_PAIRS, "test_seed": TEST_SEED,
-        "bn_recalibration": {"batches": BN_BATCHES, "batch_size": BN_BATCH_SIZE, "seed": BN_SEED},
+        "batch_norm": BATCH_NORM,
+        "bn_recalibration": ({"batches": BN_BATCHES, "batch_size": BN_BATCH_SIZE, "seed": BN_SEED}
+                             if BATCH_NORM else None),
         "identity_baseline_test_mse": identity_mse,
         "parameters": sum(p.numel() for p in model.parameters()),
         "device": str(device), "git_commit": git_commit(), "started": datetime.now().isoformat(timespec="seconds"),
@@ -132,7 +136,8 @@ def main() -> None:
 
     def evaluate_and_log(epoch: int, step: int, train_mse, seconds: float, samples_seen: int) -> None:
         optimizer.eval()  # x into the model
-        recalibrate_bn(model, device)
+        if BATCH_NORM:
+            recalibrate_bn(model, device)
         row = {"epoch": epoch, "step": step, "train_mse": train_mse, "test_mse": test_mse(model, test_x, test_y),
                "seconds": round(seconds, 1), "samples_seen": samples_seen,
                "timestamp": datetime.now().isoformat(timespec="seconds")}
@@ -165,7 +170,7 @@ def main() -> None:
         evaluate_and_log(epoch, step, round(loss_sum / steps_per_epoch, 6), time.perf_counter() - epoch_start,
                          step * BATCH_SIZE)
 
-    # The model now holds x with recalibrated BN statistics. CPU copies: DirectML tensors are pickled in a form that
+    # The model now holds x (with recalibrated BN statistics). CPU copies: DirectML tensors are pickled in a form that
     # torch.load(weights_only=True) rejects.
     torch.save({k: v.detach().cpu() for k, v in model.state_dict().items()}, run_dir / "model.pt")
     plot_training_log(log_path, run_dir / "training.png")
