@@ -2,9 +2,10 @@
 """Comparison of FunComp runs: the test MSE per epoch of several runs in one log-scale chart, with the 'output x_i'
 baseline as a reference line. Reads only the runs' log.csv and config.json (no GPU).
 
-Default: the 50-epoch runs with BatchNorm (2026-12-15_21-07-08) and without, affine convolutions (2026-12-16_12-08-10),
-written to comparisons/bn_vs_affine.png.
-Usage: python comparisons/compare_runs.py
+Comparisons (COMPARISONS), each written to comparisons/<name>.png:
+  bn_vs_affine   the 50-epoch runs with BatchNorm and without (affine convolutions), both Schedule-Free AdamW
+  sf_vs_sgd_500  the 500-epoch BN runs with Schedule-Free AdamW and with SGD as in the ResNet paper
+Usage: python comparisons/compare_runs.py [<name> ...]   (default: all)
 """
 
 import csv
@@ -20,11 +21,21 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
 from plot import AXIS, GRIDLINE, RC, SURFACE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY  # noqa: E402
 
-RUNS = [  # (run folder, label, colour: categorical slots 1 and 2 in fixed order)
-    ("2026-12-15_21-07-08", "BatchNorm (1,337 parameters)", "#2a78d6"),
-    ("2026-12-16_12-08-10", "No BN, affine convolutions (1,281 parameters)", "#eb6834"),
-]
-OUT = PROJECT_DIR / "comparisons" / "bn_vs_affine.png"
+SLOT_1, SLOT_2 = "#2a78d6", "#eb6834"  # categorical slots 1 and 2, in fixed order
+COMPARISONS = {  # name: (title, subtitle, [(run folder, label, colour)])
+    "bn_vs_affine": (
+        "FunComp: test MSE with and without BatchNorm",
+        "u(v(xᵢ)) from u and v  ·  Schedule-Free AdamW lr 2.5e-3, batch 64, 50 epochs  ·  16,384 fixed test pairs, "
+        "weights x",
+        [("2026-12-15_21-07-08", "BatchNorm (1,337 parameters)", SLOT_1),
+         ("2026-12-16_12-08-10", "No BN, affine convolutions (1,281 parameters)", SLOT_2)]),
+    "sf_vs_sgd_500": (
+        "FunComp: Schedule-Free AdamW vs. the ResNet paper's SGD, 500 epochs",
+        "u(v(xᵢ)) from u and v  ·  BN model, batch 64, 200 steps per epoch  ·  16,384 fixed test pairs, BN "
+        "recalibrated",
+        [("2026-12-15_21-51-31", "Schedule-Free AdamW (lr 2.5e-3, 5% warmup)", SLOT_1),
+         ("2026-12-16_12-27-29", "SGD (momentum 0.9, lr 0.1, weight decay 1e-4, ÷10 on plateau)", SLOT_2)]),
+}
 
 
 def load(run: str) -> tuple[dict, list[int], list[float]]:
@@ -35,8 +46,10 @@ def load(run: str) -> tuple[dict, list[int], list[float]]:
     return config, [int(r["epoch"]) for r in rows], [float(r["test_mse"]) for r in rows]
 
 
-def main() -> None:
-    runs = [(load(run), run, label, color) for run, label, color in RUNS]
+def draw(name: str) -> None:
+    title, subtitle, specs = COMPARISONS[name]
+    out = PROJECT_DIR / "comparisons" / f"{name}.png"
+    runs = [(load(run), run, label, color) for run, label, color in specs]
     baseline = runs[0][0][0]["identity_baseline_test_mse"]
     last_epoch = max(epochs[-1] for (_, epochs, _), *_ in runs)
     with rc_context(RC):
@@ -67,17 +80,20 @@ def main() -> None:
                            handlelength=1.6)
         for text in legend.get_texts():
             text.set_color(TEXT_SECONDARY)
-        fig.suptitle("FunComp: test MSE with and without BatchNorm", x=0.1, y=0.98, ha="left", fontsize=13,
-                     fontweight="semibold", color=TEXT_PRIMARY)
-        fig.text(0.1, 0.93, "u(v(xᵢ)) from u and v  ·  Schedule-Free AdamW lr 2.5e-3, batch 64, 50 epochs  ·  "
-                 "16,384 fixed test pairs, weights x  ·  runs " + ", ".join(run for _, run, _, _ in runs),
-                 ha="left", va="top", fontsize=8.5, color=TEXT_SECONDARY)
+        fig.suptitle(title, x=0.1, y=0.98, ha="left", fontsize=13, fontweight="semibold", color=TEXT_PRIMARY)
+        fig.text(0.1, 0.93, subtitle + "  ·  runs " + ", ".join(run for _, run, _, _ in runs), ha="left", va="top",
+                 fontsize=8.5, color=TEXT_SECONDARY)
         fig.subplots_adjust(left=0.1, right=0.9, top=0.8, bottom=0.11)
-        fig.savefig(OUT, facecolor=SURFACE, bbox_inches="tight", pad_inches=0.2)
+        fig.savefig(out, facecolor=SURFACE, bbox_inches="tight", pad_inches=0.2)
     for (config, epochs, mse), run, label, _ in runs:
-        print(f"{label:48s} test MSE: start {mse[0]:.4f}, epoch 5 {mse[5]:.2e}, 10 {mse[10]:.2e}, "
-              f"25 {mse[25]:.2e}, final {mse[-1]:.2e}")
-    print("saved", OUT)
+        best = min(range(len(mse)), key=mse.__getitem__)
+        print(f"{label:64s} test MSE: start {mse[0]:.4f}, final {mse[-1]:.2e}, lowest {mse[best]:.2e} (epoch {best})")
+    print("saved", out)
+
+
+def main() -> None:
+    for name in sys.argv[1:] or COMPARISONS:
+        draw(name)
 
 
 if __name__ == "__main__":
