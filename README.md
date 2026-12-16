@@ -161,6 +161,27 @@ The predictions cover the actual compositions almost exactly; the faint lines be
 - **Very noisy at learning rate 0.1:** in epochs 10–39 the test MSE jumped between 0.00020 and 0.0020 from epoch to epoch, while the training MSE crept down only slowly.
 - **One reduction:** the training MSE plateaued after epoch 39, so epochs 40–50 ran at learning rate 0.01. The training MSE then halved at once (0.00119 → 0.00052), and the test MSE settled between 0.00012 and 0.00046. Its lowest value, 0.000123 after epoch 46, is below Schedule-Free's, but the last epoch is higher again.
 
+### 500 epochs: Schedule-Free AdamW vs. SGD
+
+`runs/2026-12-16_12-27-29`: the SGD setup above for 500 epochs, in 38.4 minutes. Its first 50 epochs are identical to the 50-epoch SGD run (same seeds, and the plateau rule doesn't depend on the run length). [comparisons/compare_runs.py](comparisons/compare_runs.py) compares its test MSE with the 500-epoch Schedule-Free run:
+
+![Test MSE per epoch over 500 epochs: Schedule-Free AdamW vs. SGD](comparisons/sf_vs_sgd_500.png)
+
+Its own chart: [runs/2026-12-16_12-27-29/training.png](runs/2026-12-16_12-27-29/training.png).
+
+| Epoch | Schedule-Free AdamW | SGD (learning rate in that epoch) |
+|---|---|---|
+| 5 | 0.00513 | 0.00107 (0.1) |
+| 50 | 0.000121 | 0.000142 (0.01) |
+| 100 | 0.0000677 | 0.000158 (0.01) |
+| 200 | 0.0000409 | 0.000103 (0.001) |
+| 300 | 0.0000309 | 0.0000970 (10⁻⁸) |
+| 500 | **0.0000253** | 0.0000970 (10⁻⁸) |
+
+- **Schedule-Free AdamW wins clearly:** 2.5·10⁻⁵ against 9.7·10⁻⁵, 3.8 times lower. SGD's lowest test MSE, 9.2·10⁻⁵ after epoch 203, is still above Schedule-Free's value at epoch 200 (4.1·10⁻⁵).
+- **SGD is ahead only at the start:** it is better in 17 of the 500 epochs, all in the first 40, while Schedule-Free's learning rate is still warming up (its warmup lasts 25 epochs here).
+- **SGD froze after about 210 epochs.** The plateau rule cut the learning rate after epochs 39 (to 0.01) and 162 (to 0.001), and then, since every cut stopped helping, every 11 epochs: 10⁻⁴ from epoch 212, down to 10⁻⁸ from epoch 266, where torch's `ReduceLROnPlateau` stops (it ignores reductions smaller than 10⁻⁸). From then on the weights hardly change: the training MSE stays at about 1.4·10⁻⁴ and the test MSE at 9.7·10⁻⁵. Without a floor, the last 230 epochs were wasted.
+
 ## Requirements
 
 Python 3.12 with the packages in [requirements.txt](requirements.txt):
