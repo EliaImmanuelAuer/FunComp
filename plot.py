@@ -20,6 +20,8 @@ GRIDLINE = "#e1e0d9"
 AXIS = "#c3c2b7"
 TEST_MSE_COLOR = "#2a78d6"   # categorical slot 1
 TRAIN_MSE_COLOR = "#eb6834"  # categorical slot 2
+OPTIMIZER_NAMES = {"schedule_free_adamw": "Schedule-Free AdamW",
+                   "sgd": "SGD (momentum 0.9, weight decay 1e-4, ÷10 on plateau)"}
 RC = {"font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 10}
 
 
@@ -71,7 +73,8 @@ def plot_training_log(csv_path: Path, png_path: Path, title: str = "FunComp trai
         for text in legend.get_texts():
             text.set_color(TEXT_SECONDARY)
         fig.suptitle(title, x=0.1, y=0.98, ha="left", fontsize=13, fontweight="semibold", color=TEXT_PRIMARY)
-        fig.text(0.1, 0.925, f"Run {csv_path.parent.name}  ·  Schedule-Free AdamW lr {config.get('learning_rate', '?')}, "
+        fig.text(0.1, 0.925, f"Run {csv_path.parent.name}  ·  {OPTIMIZER_NAMES.get(config.get('optimizer'), 'Schedule-Free AdamW')} "
+                 f"lr {config.get('learning_rate', '?')}, "
                  f"batch {config.get('batch_size', '?')}, {config.get('steps_per_epoch', '?')} steps per epoch",
                  ha="left", va="top", fontsize=8.5, color=TEXT_SECONDARY)
         fig.subplots_adjust(left=0.1, right=0.97, top=0.78, bottom=0.12)

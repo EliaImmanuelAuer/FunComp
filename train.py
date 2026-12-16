@@ -5,15 +5,22 @@ Data: fresh pairs of random cubic bijections for every batch (data.py, NumPy see
 channel 1, sampled at x_i = 0, 1/7, ..., 1. Loss: mean squared error between the output and u(v(x_i)), computed
 exactly from the bijections' parameters.
 
-Optimizer: Schedule-Free AdamW from optim.py (as in PeakCount: lr 2.5e-3, linear warmup over SF_WARMUP_FRACTION of
-all steps, default betas, no weight decay). It trains at the gradient point y; evaluation and the saved model.pt use
-the averaged weights x.
+Optimizer (OPTIMIZER):
+  "schedule_free_adamw" (default): Schedule-Free AdamW from optim.py (as in PeakCount: LEARNING_RATE 2.5e-3, linear
+    warmup over SF_WARMUP_FRACTION of all steps, default betas, no weight decay). It trains at the gradient point y;
+    evaluation and the saved model.pt use the averaged weights x.
+  "sgd": as in the ResNet paper, torch.optim.SGD with momentum SGD_MOMENTUM and L2 weight decay SGD_WEIGHT_DECAY
+    (added to the gradient; only on the convolution weights, not on BN parameters or biases), at learning rate
+    SGD_LEARNING_RATE, divided by 10 when the training MSE plateaus: torch's ReduceLROnPlateau with its defaults
+    (factor 0.1, patience PLATEAU_PATIENCE = 10 epochs, relative threshold PLATEAU_THRESHOLD = 1e-4, no floor), stepped
+    with each epoch's mean training MSE. log.csv records the learning rate of each epoch.
 
 BatchNorm (BATCH_NORM = True; with False the model has no BN, and all convolutions are affine instead): its running
-statistics are collected during training, i.e. at y. So before every evaluation (and before saving), the statistics
-are reset and re-estimated at x on BN_BATCHES fresh batches of BN_BATCH_SIZE pairs (seed BN_SEED, the same batches
-every time, no gradients), as an equally weighted average. Evaluation then uses BN in eval mode with these
-statistics.
+statistics are collected during training (with Schedule-Free at y, not at the evaluated x). So before every evaluation
+(and before saving), the statistics are reset and re-estimated for the evaluated weights on BN_BATCHES fresh batches
+of BN_BATCH_SIZE pairs (seed BN_SEED, the same batches every time, no gradients), as an equally weighted average.
+Evaluation then uses BN in eval mode with these statistics. This is done for SGD as well, so that only the optimizer
+differs between runs.
 
 After every epoch (and once before training, as epoch 0), the model is scored on a fixed test set of TEST_PAIRS pairs
 (seed TEST_SEED): test_mse. config.json also records the test MSE of the baseline that outputs x_i itself.
@@ -53,10 +60,16 @@ BN_BATCHES = 50
 BN_BATCH_SIZE = 64
 BN_SEED = 2
 BATCH_NORM = True  # False: no BatchNorm, all convolutions affine (see model.py)
+OPTIMIZER = "schedule_free_adamw"  # or "sgd" (as in the ResNet paper)
+SGD_LEARNING_RATE = 0.1
+SGD_MOMENTUM = 0.9
+SGD_WEIGHT_DECAY = 1e-4  # convolution weights only
+PLATEAU_PATIENCE = 10
+PLATEAU_THRESHOLD = 1e-4
 
 PROJECT_DIR = Path(__file__).resolve().parent
 RUNS_DIR = PROJECT_DIR / "runs"
-LOG_COLUMNS = ["epoch", "step", "train_mse", "test_mse", "seconds", "samples_seen", "timestamp"]
+LOG_COLUMNS = ["epoch", "step", "train_mse", "test_mse", "seconds", "samples_seen", "timestamp", "learning_rate"]
 
 
 def batch_on(device, batch_size: int, rng: np.random.Generator) -> tuple[torch.Tensor, torch.Tensor]:
@@ -107,8 +120,22 @@ def main() -> None:
     torch.manual_seed(SEED)
     model = FunCompNet(batch_norm=BATCH_NORM).to(device)
     steps_per_epoch = PAIRS_PER_EPOCH // BATCH_SIZE
-    warmup_steps = round(SF_WARMUP_FRACTION * EPOCHS * steps_per_epoch)
-    optimizer = ScheduleFreeAdamW(model.parameters(), lr=LEARNING_RATE, warmup_steps=warmup_steps)
+    schedule_free = OPTIMIZER == "schedule_free_adamw"
+    scheduler = None
+    if schedule_free:
+        warmup_steps = round(SF_WARMUP_FRACTION * EPOCHS * steps_per_epoch)
+        optimizer = ScheduleFreeAdamW(model.parameters(), lr=LEARNING_RATE, warmup_steps=warmup_steps)
+    elif OPTIMIZER == "sgd":
+        warmup_steps = None
+        conv_weights = [m.weight for m in model.modules() if isinstance(m, nn.Conv1d)]
+        others = [p for p in model.parameters() if all(p is not w for w in conv_weights)]
+        optimizer = torch.optim.SGD([{"params": conv_weights, "weight_decay": SGD_WEIGHT_DECAY},
+                                     {"params": others, "weight_decay": 0.0}],
+                                    lr=SGD_LEARNING_RATE, momentum=SGD_MOMENTUM)
+        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1,
+                                                               patience=PLATEAU_PATIENCE, threshold=PLATEAU_THRESHOLD)
+    else:
+        raise ValueError(f"unknown OPTIMIZER {OPTIMIZER!r}")
     test_samples, test_params = generate_batch(TEST_PAIRS, np.random.default_rng(TEST_SEED))
     test_target = composition_target(test_params)
     identity_mse = float(np.mean((np.linspace(0.0, 1.0, NUM_SAMPLES) - test_target) ** 2))
@@ -118,7 +145,11 @@ def main() -> None:
     config = {
         "epochs": EPOCHS, "pairs_per_epoch": PAIRS_PER_EPOCH, "batch_size": BATCH_SIZE,
         "steps_per_epoch": steps_per_epoch, "target": "u(v(x_i)), u = channel 0, v = channel 1",
-        "optimizer": "schedule_free_adamw", "learning_rate": LEARNING_RATE, "sf_warmup_steps": warmup_steps,
+        "optimizer": OPTIMIZER, "learning_rate": LEARNING_RATE if schedule_free else SGD_LEARNING_RATE,
+        "sf_warmup_steps": warmup_steps,
+        "sgd": ({"momentum": SGD_MOMENTUM, "weight_decay": SGD_WEIGHT_DECAY, "weight_decay_on": "convolution weights",
+                 "schedule": "ReduceLROnPlateau on the epoch's training MSE", "factor": 0.1,
+                 "patience": PLATEAU_PATIENCE, "threshold": PLATEAU_THRESHOLD} if not schedule_free else None),
         "loss": "mse", "data": "pairs of random cubic bijections of [0, 1], fresh per batch",
         "num_samples": NUM_SAMPLES, "seed": SEED, "test_pairs": TEST_PAIRS, "test_seed": TEST_SEED,
         "batch_norm": BATCH_NORM,
@@ -135,12 +166,14 @@ def main() -> None:
     print(f"identity baseline (output x_i): test MSE {identity_mse:.6f}", flush=True)
 
     def evaluate_and_log(epoch: int, step: int, train_mse, seconds: float, samples_seen: int) -> None:
-        optimizer.eval()  # x into the model
+        if schedule_free:
+            optimizer.eval()  # x into the model
         if BATCH_NORM:
             recalibrate_bn(model, device)
         row = {"epoch": epoch, "step": step, "train_mse": train_mse, "test_mse": test_mse(model, test_x, test_y),
                "seconds": round(seconds, 1), "samples_seen": samples_seen,
-               "timestamp": datetime.now().isoformat(timespec="seconds")}
+               "timestamp": datetime.now().isoformat(timespec="seconds"),
+               "learning_rate": "" if schedule_free else optimizer.param_groups[0]["lr"]}
         with open(log_path, "a", newline="") as f:
             csv.DictWriter(f, LOG_COLUMNS).writerow(row)
         shown = f"{train_mse:.6f}" if train_mse != "" else "-"
@@ -152,7 +185,8 @@ def main() -> None:
     step = 0
     for epoch in range(1, EPOCHS + 1):
         epoch_start = time.perf_counter()
-        optimizer.train()  # y back into the model
+        if schedule_free:
+            optimizer.train()  # y back into the model
         model.train()
         loss_sum = 0.0
         for _ in range(steps_per_epoch):
@@ -169,6 +203,8 @@ def main() -> None:
             step += 1
         evaluate_and_log(epoch, step, round(loss_sum / steps_per_epoch, 6), time.perf_counter() - epoch_start,
                          step * BATCH_SIZE)
+        if scheduler is not None:
+            scheduler.step(loss_sum / steps_per_epoch)  # the logged learning rate is the one this epoch used
 
     # The model now holds x (with recalibrated BN statistics). CPU copies: DirectML tensors are pickled in a form that
     # torch.load(weights_only=True) rejects.
