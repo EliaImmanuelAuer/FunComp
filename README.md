@@ -46,7 +46,7 @@ Models run on the GPU via torch-directml.
 
 - **Data:** fresh pairs for every batch (NumPy, seed 0).
 - **Loss:** mean squared error over the 8 outputs.
-- **Optimizer:** Schedule-Free AdamW as in PeakCount: learning rate 2.5e-3, linear warmup over the first 5% of all steps, default betas, no weight decay. [optim.py](optim.py) is copied from PeakCount; it runs entirely on DirectML. Training happens at the gradient point y; evaluation and the saved weights use the averaged weights x.
+- **Optimizer:** by default Schedule-Free AdamW as in PeakCount: learning rate 2.5e-3, linear warmup over the first 5% of all steps, default betas, no weight decay. [optim.py](optim.py) is copied from PeakCount; it runs entirely on DirectML. Training happens at the gradient point y; evaluation and the saved weights use the averaged weights x.
 - **Schedule:** batch 64 and 200 steps per epoch, as in PeakCount (12,800 pairs per epoch), for 5 epochs, a tenth of PeakCount's 50.
 - **BatchNorm:** the running statistics are collected during training, at y. So before every evaluation they are reset and re-estimated at x on 50 fresh batches of 64 pairs (seed 2, the same batches every time, no gradients).
 - **Evaluation:** the test MSE on 16,384 fixed pairs (seed 1), after every epoch and once before training (epoch 0). As a reference, outputting xᵢ itself gives a test MSE of 0.0421.
@@ -139,6 +139,27 @@ The predictions cover the actual compositions almost exactly; the faint lines be
 - **BatchNorm helps:** without it the test MSE after 50 epochs is 2.2 times higher. The BN model is ahead in every epoch after the initialization.
 - **The gap is largest in the middle:** about 3 times at epochs 10–25, shrinking to 2.2 by epoch 50; the affine model was still improving a little faster at the end (by 21% over the last 10 epochs, against 13%).
 - **Faster per epoch:** 4.0 minutes against 5.5, since there is no BN to compute and no recalibration before each evaluation.
+
+### The ResNet paper's optimizer
+
+`runs/2026-12-16_12-20-18`: the BN model for 50 epochs with `OPTIMIZER = "sgd"`, the optimizer of the ResNet paper, in 4.8 minutes. Everything else is as in the 50-epoch Schedule-Free run (batch 64, 200 steps per epoch, seed 0, test set, BN recalibration before each evaluation).
+
+- **SGD** with momentum 0.9 and learning rate 0.1, as in the paper.
+- **Weight decay** 1e-4 (L2, added to the gradient), only on the convolution weights, not on the BN parameters or the final bias.
+- **Schedule:** the learning rate is divided by 10 when the training error plateaus, as in the paper's ImageNet training. Here: torch's `ReduceLROnPlateau` with its defaults (patience 10 epochs, relative threshold 1e-4, no floor), stepped with each epoch's mean training MSE. log.csv records each epoch's learning rate.
+
+![Test and training MSE per epoch with the ResNet paper's optimizer](runs/2026-12-16_12-20-18/training.png)
+
+| | Schedule-Free AdamW | SGD as in the ResNet paper |
+|---|---|---|
+| Test MSE after 5 epochs | 0.000756 | 0.00107 |
+| Test MSE after 50 epochs | **0.000138** | 0.000142 |
+| Lowest test MSE (epoch) | 0.000138 (50) | 0.000123 (46) |
+| Minutes | 5.5 | 4.8 |
+
+- **About as good after 50 epochs:** 0.000142 against Schedule-Free's 0.000138.
+- **Very noisy at learning rate 0.1:** in epochs 10–39 the test MSE jumped between 0.00020 and 0.0020 from epoch to epoch, while the training MSE crept down only slowly.
+- **One reduction:** the training MSE plateaued after epoch 39, so epochs 40–50 ran at learning rate 0.01. The training MSE then halved at once (0.00119 → 0.00052), and the test MSE settled between 0.00012 and 0.00046. Its lowest value, 0.000123 after epoch 46, is below Schedule-Free's, but the last epoch is higher again.
 
 ## Requirements
 

@@ -49,13 +49,17 @@ def plot_training_log(csv_path: Path, png_path: Path, title: str = "FunComp trai
             ax.axhline(baseline, color=AXIS, linewidth=1, linestyle=(0, (4, 3)), zorder=1)
             ax.annotate(f"output xᵢ: {baseline:.4f}", (epochs[-1], baseline), xytext=(0, 3),
                         textcoords="offset points", ha="right", fontsize=8, color=TEXT_MUTED)
+        schedule_free = config.get("optimizer", "schedule_free_adamw") == "schedule_free_adamw"
+        details = (["weights x"] if schedule_free else []) + (["BN recalibrated"] if config.get("batch_norm", True)
+                                                               else [])
         ax.plot(epochs, test, color=TEST_MSE_COLOR, linewidth=2, marker="o", markersize=4,
-                label=f"Test MSE ({config.get('test_pairs', 16_384):,} fixed pairs; weights x"
-                      f"{', BN recalibrated' if config.get('batch_norm', True) else ''})",
+                label=f"Test MSE ({config.get('test_pairs', 16_384):,} fixed pairs"
+                      f"{'; ' + ', '.join(details) if details else ''})",
                 zorder=3, clip_on=False)
         if trained:
             ax.plot(*zip(*trained), color=TRAIN_MSE_COLOR, linewidth=2, marker="o", markersize=4,
-                    label="Training MSE (mean over the epoch, at the gradient point y)", zorder=3, clip_on=False)
+                    label="Training MSE (mean over the epoch" + (", at the gradient point y)" if schedule_free
+                                                                    else ")"), zorder=3, clip_on=False)
         ax.set_yscale("log")
         ax.set_xlim(0, max(epochs))
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
