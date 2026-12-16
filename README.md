@@ -179,8 +179,8 @@ Its own chart: [runs/2026-12-16_12-27-29/training.png](runs/2026-12-16_12-27-29/
 | 500 | **0.0000253** | 0.0000970 (10⁻⁸) |
 
 - **Schedule-Free AdamW wins clearly:** 2.5·10⁻⁵ against 9.7·10⁻⁵, 3.8 times lower. SGD's lowest test MSE, 9.2·10⁻⁵ after epoch 203, is still above Schedule-Free's value at epoch 200 (4.1·10⁻⁵).
-- **SGD is ahead only at the start:** it is better in 17 of the 500 epochs, all in the first 40, while Schedule-Free's learning rate is still warming up (its warmup lasts 25 epochs here).
-- **SGD froze after about 210 epochs.** The plateau rule cut the learning rate after epochs 39 (to 0.01) and 162 (to 0.001), and then, since every cut stopped helping, every 11 epochs: 10⁻⁴ from epoch 212, down to 10⁻⁸ from epoch 266, where torch's `ReduceLROnPlateau` stops (it ignores reductions smaller than 10⁻⁸). From then on the weights hardly change: the training MSE stays at about 1.4·10⁻⁴ and the test MSE at 9.7·10⁻⁵. Without a floor, the last 230 epochs were wasted.
+- **SGD is ahead only at the start:** it is better in 17 of the 500 epochs, all among the first 46: mostly while Schedule-Free's learning rate is still warming up (25 epochs here), and twice, epochs 42 and 46, just after SGD's first cut to 0.01.
+- **SGD froze after about 210 epochs.** The plateau rule cut the learning rate after epochs 39 (to 0.01) and 162 (to 0.001), and then, since the cuts no longer helped, every 11 to 21 epochs: 10⁻⁴ from epoch 212, 10⁻⁵ from 223, 10⁻⁶ from 234, 10⁻⁷ from 255 and 10⁻⁸ from 266, where torch's `ReduceLROnPlateau` stops (it ignores reductions smaller than 10⁻⁸). From then on the weights hardly change: the training MSE stays at about 1.4·10⁻⁴ and the test MSE at 9.7·10⁻⁵. Without a floor, the last 230 epochs were wasted.
 
 ## Requirements
 
