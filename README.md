@@ -89,7 +89,7 @@ Models run on the GPU via torch-directml.
 ![Test and training MSE per epoch of the 50-epoch run](runs/2026-12-15_21-07-08/training.png)
 
 - **Four times better than the 5-epoch run:** the test MSE of 0.000138 is about 300 times lower than that of outputting xᵢ (0.0421). The root mean squared error is about 0.012.
-- **Still improving, but slowly:** the test MSE fell by about 15% over the last 10 epochs.
+- **Still improving, but slowly:** the test MSE fell by about 13% over the last 10 epochs.
 - **A slower start:** after 5 epochs this run is at 0.000756, worse than the 5-epoch run's 0.000561. The warmup is 5% of all steps, so here it lasts 500 steps instead of 50, and the learning rate is still rising during the first 2.5 epochs.
 
 ### 500 epochs
@@ -137,7 +137,7 @@ The predictions cover the actual compositions almost exactly; the faint lines be
 | 50 | **0.000138** | 0.000299 |
 
 - **BatchNorm helps:** without it the test MSE after 50 epochs is 2.2 times higher. The BN model is ahead in every epoch after the initialization.
-- **The gap is largest in the middle:** about 3 times at epochs 10–25, shrinking to 2.2 by epoch 50; the affine model was still improving a little faster at the end (by 21% over the last 10 epochs, against 15%).
+- **The gap is largest in the middle:** about 3 times at epochs 10–25, shrinking to 2.2 by epoch 50; the affine model was still improving a little faster at the end (by 21% over the last 10 epochs, against 13%).
 - **Faster per epoch:** 4.0 minutes against 5.5, since there is no BN to compute and no recalibration before each evaluation.
 
 ## Requirements
