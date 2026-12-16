@@ -26,6 +26,7 @@ All sizes come from a = c = e = 3:
 - **Biases:** the 7 convolutions followed by BN have none, since BN would remove them. The final convolution has one.
 - **Input and output:** input `(batch, 2, 8)`, one channel per bijection; output `(batch, 1, 8)`.
 - **Parameters:** 1,337: 1,200 in the first 7 convolutions, 112 in BN and 25 in the final convolution (24 weights, 1 bias).
+- **Variant without BN:** `FunCompNet(batch_norm=False)` has no BatchNorm; instead every convolution is affine (has a bias): 7 × (conv-3 → ReLU), then the final conv-3. 1,281 parameters. train.py selects it with `BATCH_NORM = False`.
 
 ## Data
 
@@ -119,6 +120,25 @@ The first 16 of the fixed test pairs with the 500-epoch model ([visualizations/e
 ![16 test pairs: u, v, the actual composition u(v(x)) and the prediction](visualizations/examples.png)
 
 The predictions cover the actual compositions almost exactly; the faint lines behind them are hardly visible. The MSE of the 16 examples ranges from 4.6·10⁻⁶ to 4.7·10⁻⁵, with a mean of 2.5·10⁻⁵, equal to the test MSE. With the 50-epoch model, the same 16 examples had a mean of 1.3·10⁻⁴ and visible wobbles in #0, #1 and #5.
+
+### With and without BatchNorm
+
+`runs/2026-12-16_12-08-10`: the variant without BN and with affine convolutions, trained exactly like the 50-epoch BN run (same optimizer, schedule, seed and test set; no BN recalibration), in 4.0 minutes. [comparisons/compare_runs.py](comparisons/compare_runs.py) draws the test MSE of both:
+
+![Test MSE per epoch of the 50-epoch runs with and without BatchNorm](comparisons/bn_vs_affine.png)
+
+| Epoch | Test MSE with BN | Test MSE without BN (affine) |
+|---|---|---|
+| 0 | 0.645 | 0.386 |
+| 1 | 0.0218 | 0.0490 |
+| 5 | 0.000756 | 0.00172 |
+| 10 | 0.000394 | 0.00116 |
+| 25 | 0.000229 | 0.000667 |
+| 50 | **0.000138** | 0.000299 |
+
+- **BatchNorm helps:** without it the test MSE after 50 epochs is 2.2 times higher. The BN model is ahead in every epoch after the initialization.
+- **The gap is largest in the middle:** about 3 times at epochs 10–25, shrinking to 2.2 by epoch 50; the affine model was still improving a little faster at the end (by 21% over the last 10 epochs, against 15%).
+- **Faster per epoch:** 4.0 minutes against 5.5, since there is no BN to compute and no recalibration before each evaluation.
 
 ## Requirements
 

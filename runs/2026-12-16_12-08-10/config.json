@@ -1,0 +1,23 @@
+{
+  "epochs": 50,
+  "pairs_per_epoch": 12800,
+  "batch_size": 64,
+  "steps_per_epoch": 200,
+  "target": "u(v(x_i)), u = channel 0, v = channel 1",
+  "optimizer": "schedule_free_adamw",
+  "learning_rate": 0.0025,
+  "sf_warmup_steps": 500,
+  "loss": "mse",
+  "data": "pairs of random cubic bijections of [0, 1], fresh per batch",
+  "num_samples": 8,
+  "seed": 0,
+  "test_pairs": 16384,
+  "test_seed": 1,
+  "batch_norm": false,
+  "bn_recalibration": null,
+  "identity_baseline_test_mse": 0.04205990133704232,
+  "parameters": 1281,
+  "device": "privateuseone:0",
+  "git_commit": "121fec9",
+  "started": "2026-12-16T12:08:13"
+}
